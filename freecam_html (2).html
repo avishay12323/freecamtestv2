@@ -1,0 +1,197 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>Freecam UI</title>
+    <style>
+        * {
+            margin: 0;
+            padding: 0;
+            box-sizing: border-box;
+        }
+        
+        body {
+            font-family: Arial, sans-serif;
+            background: rgba(0, 0, 0, 0) !important;
+            background-color: transparent !important;
+            color: white;
+            height: 100vh;
+            overflow: hidden;
+            user-select: none;
+        }
+        
+        html {
+            background: transparent !important;
+            background-color: rgba(0, 0, 0, 0) !important;
+        }
+        
+        .crosshair {
+            position: fixed;
+            top: 50%;
+            left: 50%;
+            transform: translate(-50%, -50%);
+            color: white;
+            font-size: 30px;
+            font-weight: bold;
+            text-shadow: 2px 2px 4px rgba(0,0,0,0.8);
+            pointer-events: none;
+            z-index: 1000;
+        }
+        
+        .ui-container {
+            position: fixed;
+            right: 50%;
+            top: 80%;
+            transform: translateX(50%);
+            text-align: center;
+            min-width: 400px;
+        }
+        
+        .feature-item {
+            color: white;
+            font-size: 14px;
+            font-weight: bold;
+            margin: 5px 0;
+            text-shadow: 1px 1px 2px rgba(0,0,0,0.8);
+            line-height: 1.5;
+        }
+        
+        .feature-item.selected {
+            color: #009aff;
+            text-shadow: 1px 1px 2px rgba(0,0,0,0.8), 0 0 10px rgba(0,154,255,0.5);
+        }
+        
+        .dragger-info {
+            position: fixed;
+            top: 20px;
+            left: 20px;
+            background: rgba(255, 170, 0, 0.9);
+            padding: 12px;
+            border-radius: 6px;
+            color: black;
+            font-size: 12px;
+            font-weight: bold;
+            display: none;
+            max-width: 300px;
+            line-height: 1.4;
+        }
+        
+        .dragger-info.active {
+            display: block;
+        }
+        
+        .hidden {
+            display: none !important;
+        }
+    </style>
+</head>
+<body>
+    <div class="crosshair">+</div>
+    
+    <div class="ui-container">
+        <div id="features-list">
+            <!-- Features populated by JavaScript -->
+        </div>
+    </div>
+    
+    <div class="dragger-info" id="dragger-info">
+        <div><strong>ENTITY DRAGGER ACTIVE</strong></div>
+        <div>Left Click: Grab/Release Entity</div>
+        <div>Q/E: Rotate Entity</div>
+        <div>Mouse Wheel: Distance</div>
+        <div id="drag-status">No Entity Grabbed</div>
+    </div>
+
+    <script>
+        let freecamState = {
+            selectedFeature: 0,
+            entityDraggerEnabled: false,
+            draggedEntity: false,
+            dragDistance: 5,
+            features: [],
+            currentWeapon: '',
+            currentVehicle: '',
+            currentObject: ''
+        };
+        
+        function updateUI(data) {
+            freecamState = { ...freecamState, ...data };
+            renderFeatures();
+        }
+        
+        function renderFeatures() {
+            const container = document.getElementById('features-list');
+            if (!container) return;
+            
+            container.innerHTML = '';
+            
+            freecamState.features.forEach((feature, index) => {
+                const div = document.createElement('div');
+                div.className = `feature-item ${index === freecamState.selectedFeature ? 'selected' : ''}`;
+                
+                let displayText = feature.name;
+                
+                if (index === freecamState.selectedFeature) {
+                    switch(feature.type) {
+                        case 'shoot':
+                            displayText = `Q | ${feature.name} (${freecamState.currentWeapon}) | E`;
+                            break;
+                        case 'spawn_car':
+                            displayText = `Q | ${feature.name} (${freecamState.currentVehicle}) | E`;
+                            break;
+                        case 'shoot_car':
+                            displayText = `Q | ${feature.name} (${freecamState.currentVehicle}) | E`;
+                            break;
+                        case 'spawn_object':
+                            displayText = `Q | ${feature.name} (${freecamState.currentObject}) | E`;
+                            break;
+                        case 'entity_dragger':
+                            displayText = freecamState.entityDraggerEnabled ? '✓ ' + feature.name : '✗ ' + feature.name;
+                            break;
+                        default:
+                            displayText = feature.name;
+                    }
+                }
+                
+                div.textContent = displayText;
+                container.appendChild(div);
+            });
+            
+            // Update dragger info
+            const draggerInfo = document.getElementById('dragger-info');
+            if (freecamState.entityDraggerEnabled) {
+                draggerInfo.classList.add('active');
+                const dragStatus = document.getElementById('drag-status');
+                dragStatus.textContent = freecamState.draggedEntity ? 
+                    `Entity Grabbed - Distance: ${Math.floor(freecamState.dragDistance)}` : 
+                    'No Entity Grabbed';
+            } else {
+                draggerInfo.classList.remove('active');
+            }
+        }
+        
+        // Listen for updates from Lua
+        window.addEventListener('message', function(event) {
+            if (typeof event.data === 'string') {
+                try {
+                    const data = JSON.parse(event.data);
+                    if (data.action === 'update') {
+                        updateUI(data.state);
+                    } else if (data.action === 'hide') {
+                        document.body.classList.add('hidden');
+                    } else if (data.action === 'show') {
+                        document.body.classList.remove('hidden');
+                    }
+                } catch (e) {
+                    console.error('Failed to parse message:', e);
+                }
+            }
+        });
+        
+        // Prevent context menu and selection
+        document.addEventListener('contextmenu', e => e.preventDefault());
+        document.addEventListener('selectstart', e => e.preventDefault());
+    </script>
+</body>
+</html>
